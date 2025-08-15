@@ -1,0 +1,45 @@
+개발노트
+
+08.13 
+ - 기존코드에서 css수정
+ - 로그인기능생성, 접속자 개인음악 업로드기능생성
+ - 실시간 접속자 정보 표시 구현
+
+08.14
+ - 개인업로드음악 서버에 저장되는기능 생성
+ - 서버에서 플리 관리
+ - 모든 접속자에게 클라이언트 동기화 및 재생위치 동기화 //틀어져있는 부분부터 듣기 구현
+ ㄴ
+socket.on('currentState',(data)=>{
+    playlist=data.playlist;
+    updatePlaylist();
+
+    if(data.currentSong){
+        loadSongFromServer(data.currentSong);
+        audioPlayer.addEventListener('loadeddata',()=>{
+            audioPlayer.currentTime=data.currentTime;
+            if(data.isPlaying){
+                audioPlayer.play();
+                isPlaying=true;
+                playBtn.textContent='⏸️';
+            }
+        },{once:true});
+    }
+}); //소켓통신
+
+8.15
+ - 파일 업로드 중입니다 뜨게 하기
+ - 서버 재기동시 플리가 사라짐, uploads폴더에서 가져오기 기능 구현 필요
+ - 다음곡 선택하거나 자동으로 넘어가면 바로 재생되게
+ - 새로고침 시 로그인 끊김 및 노래 끊김 해결
+ - 음악 삭제기능 구현
+
+8.16
+ - netlify 업로드 24시간 구현
+
+8.17
+ - api 구현 및 디스코드 연동
+  ㄴ 호출규칙, 검색규칙, 색인 생성
+
+8.18
+ - 유튜브 음악 텍스트로 입력하여 자동으로 다운로드(최종)

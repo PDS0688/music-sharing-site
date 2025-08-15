@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>음원 공유 사이트</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh; color:#333;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    .header { text-align:center; color:#fff; margin-bottom: 24px; }
+    .header h1 { font-size: 2.2rem; margin-bottom: 8px; text-shadow: 0 2px 8px rgba(0,0,0,.25); }
+
+    .card {
+      background: rgba(255,255,255,.96);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.08);
+    }
+
+    /* 로그인 */
+    .login-form { display:flex; gap:10px; align-items:center; }
+    .login-form input {
+      height: 42px; padding: 0 14px;
+      border:2px solid #e5e7eb; border-radius: 999px;
+      outline: none;
+    }
+    .btn {
+      height: 42px; padding: 0 18px; border:0; border-radius:999px; cursor:pointer; font-weight:600;
+    }
+    .btn-primary { color:#fff; background: linear-gradient(45deg, #667eea, #764ba2); }
+    .btn-secondary { background:#f8f9fa; border:2px solid #e5e7eb; }
+
+    /* 업로드 */
+    .upload-area {
+      border: 3px dashed #667eea;
+      border-radius: 16px;
+      padding: 36px; text-align: center;
+      cursor: pointer; color:#4b5563;
+    }
+
+    /* 플레이어 */
+    .music-player .song-title { font-size:1.25rem; font-weight:700; }
+    .music-player .uploader { color:#6b7280; margin-top: 4px; }
+    .controls { display:flex; justify-content:center; align-items:center; gap:14px; margin:16px 0 10px; }
+    .control-btn {
+      width: 50px; height:50px; border-radius:999px; border:0; cursor:pointer;
+      background:#f3f4f6;
+      font-size: 18px;
+    }
+    .play-btn {
+      width:64px; height:64px; font-size:20px; color:#fff;
+      background: linear-gradient(45deg, #667eea, #764ba2);
+      box-shadow: 0 10px 20px rgba(102,126,234,.35);
+    }
+
+    /* 진행바 */
+    .progress-wrap { margin-top: 6px; }
+    .progress-container {
+      width: 100%; height: 10px;
+      background: #e5e7eb; border-radius: 999px; position: relative; cursor: pointer;
+      overflow: hidden;
+    }
+    .progress {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      border-radius: 999px;
+      transition: width .08s linear;
+    }
+    .time-row {
+      display:flex; justify-content: space-between; color:#6b7280; font-size: .9rem; margin-top: 6px;
+    }
+
+    /* 플레이리스트 */
+    .playlist h3 { margin-bottom: 12px; }
+    #songList { display: grid; gap:10px; }
+    .song-item {
+      display:flex; justify-content: space-between; align-items:center; gap:8px;
+      padding: 12px 14px; border:1px solid #e5e7eb;
+      border-radius: 12px; cursor: pointer;
+      transition: background .15s ease, border-color .15s ease;
+      background:#fff;
+    }
+    .song-item:hover { background:#f9fafb; }
+    .song-item.playing { background: rgba(102,126,234,.12); border-color:#667eea; }
+    .song-name { font-weight:600; }
+    .song-meta { color:#6b7280; font-size:.9rem; }
+
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎵 음원 공유 사이트</h1>
+      <p>친구들과 함께 같은 타이밍으로 음악 듣기!</p>
+    </div>
+
+    <!-- 로그인 -->
+    <div class="card">
+      <div id="loginSection" class="login-form">
+        <input type="text" id="usernameInput" placeholder="사용자 이름 입력"/>
+        <button class="btn btn-primary" onclick="login()">로그인</button>
+      </div>
+      <div id="userInfo" class="hidden" style="display:flex; gap:10px; align-items:center;">
+        <p>환영합니다, <strong id="currentUser"></strong>님!</p>
+        <button class="btn btn-secondary" onclick="logout()">로그아웃</button>
+      </div>
+    </div>
+
+    <!-- 업로드 -->
+    <div id="uploadSection" class="card hidden">
+      <h3>🎼 음원 업로드</h3>
+      <div class="upload-area" id="uploadArea">
+        <p>여기를 클릭하거나 MP3 파일을 드래그해 업로드하세요</p>
+        <input type="file" id="fileInput" accept="audio/mp3,audio/mpeg" style="display:none;">
+      </div>
+    </div>
+
+    <!-- 플레이어 -->
+    <div class="card music-player">
+      <div class="song-info">
+        <div class="song-title" id="currentSongTitle">재생 중인 곡이 없습니다</div>
+        <div class="uploader" id="currentUploader"></div>
+      </div>
+
+      <div class="controls">
+        <button class="control-btn" onclick="previousSong()">⏮</button>
+        <button class="control-btn play-btn" id="playBtn" onclick="togglePlay()">▶️</button>
+        <button class="control-btn" onclick="nextSongWithConfirm()">⏭</button>
+      </div>
+
+      <div class="progress-wrap">
+        <div id="progressContainer" class="progress-container" onclick="seekTo(event)">
+          <div id="progress" class="progress"></div>
+        </div>
+        <div class="time-row">
+          <span id="currentTime">0:00</span>
+          <span id="totalTime">0:00</span>
+        </div>
+      </div>
+
+      <audio id="audioPlayer" preload="metadata" style="display:none;"></audio>
+    </div>
+
+    <!-- 플레이리스트 -->
+    <div class="card playlist">
+      <h3>📀 공유 플레이리스트</h3>
+      <div id="songList">
+        <div class="song-item"><div>업로드된 곡이 없습니다</div></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // ----- 상태 변수 -----
+    let currentUser = null;
+    let isPlaying = false;
+    let currentSongIndex = 0;
+    let playlist = [];
+
+    // ----- 엘리먼트 -----
+    const socket = io();
+    const audioPlayer = document.getElementById('audioPlayer');
+    const playBtn = document.getElementById('playBtn');
+    const fileInput = document.getElementById('fileInput');
+
+    // ----- 서버 초기 상태 수신 (새 접속자 동기재생 핵심) -----
+    socket.on('currentState', (data) => {
+      playlist = data.playlist || [];
+      updatePlaylist();
+
+      if (data.currentSong) {
+        loadSongFromServer(data.currentSong);
+        audioPlayer.addEventListener('loadeddata', () => {
+          // 서버가 계산해 준 정확한 현재 재생 위치로 이동
+          audioPlayer.currentTime = data.currentTime || 0;
+          if (data.isPlaying) {
+            audioPlayer.play().catch(()=>{});
+            isPlaying = true;
+            playBtn.textContent = '⏸️';
+          } else {
+            isPlaying = false;
+            playBtn.textContent = '▶️';
+          }
+        }, { once: true });
+      } else {
+        // 곡 없음
+        isPlaying = false;
+        playBtn.textContent = '▶️';
+      }
+    });
+
+    // ----- 실시간 이벤트 -----
+    socket.on('songAdded', (song) => {
+      playlist.push(song);
+      updatePlaylist();
+    });
+
+    socket.on('songRemoved', (songId) => {
+      const idx = playlist.findIndex(s => s.id === songId);
+      if (idx !== -1) playlist.splice(idx, 1);
+      if (currentSongIndex >= playlist.length) currentSongIndex = 0;
+      updatePlaylist();
+    });
+
+    socket.on('songChanged', (data) => {
+      if (data && data.song) {
+        loadSongFromServer(data.song);
+        // 다른 사용자가 곡을 바꿨다면 서버 상태 따름
+        if (data.isPlaying) {
+          audioPlayer.addEventListener('loadeddata', () => {
+            audioPlayer.currentTime = data.currentTime || 0;
+            audioPlayer.play().catch(()=>{});
+            isPlaying = true;
+            playBtn.textContent = '⏸️';
+          }, { once: true });
+        } else {
+          isPlaying = false;
+          playBtn.textContent = '▶️';
+        }
+      }
+    });
+
+    socket.on('playStateChanged', (data) => {
+      isPlaying = !!data.isPlaying;
+      if (isPlaying) {
+        // 즉시 해당 위치로 맞추고 재생
+        if (typeof data.currentTime === 'number') {
+          audioPlayer.currentTime = data.currentTime;
+        }
+        audioPlayer.play().catch(()=>{});
+        playBtn.textContent = '⏸️';
+      } else {
+        audioPlayer.pause();
+        playBtn.textContent = '▶️';
+      }
+    });
+
+    socket.on('seeked', (data) => {
+      if (typeof data.currentTime === 'number') {
+        audioPlayer.currentTime = data.currentTime;
+      }
+    });
+
+    // ----- 로그인 / 로그아웃 -----
+    function login() {
+      const username = document.getElementById('usernameInput').value.trim();
+      if (!username) return;
+      currentUser = username;
+      document.getElementById('currentUser').textContent = username;
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('userInfo').classList.remove('hidden');
+      document.getElementById('uploadSection').classList.remove('hidden');
+      socket.emit('login', username);
+    }
+    function logout() {
+      currentUser = null;
+      document.getElementById('usernameInput').value = '';
+      document.getElementById('loginSection').classList.remove('hidden');
+      document.getElementById('userInfo').classList.add('hidden');
+      document.getElementById('uploadSection').classList.add('hidden');
+    }
+
+    // ----- 업로드 -----
+    document.getElementById('uploadArea').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+    function handleFiles(files) {
+      [...files].forEach(file => {
+        if (file.type === 'audio/mp3' || file.type === 'audio/mpeg') {
+          uploadToServer(file);
+        } else {
+          alert('MP3 파일만 업로드 가능합니다.');
+        }
+      });
+    }
+
+    async function uploadToServer(file) {
+      const fd = new FormData();
+      fd.append('musicFile', file);
+      fd.append('uploader', currentUser || '익명');
+      try {
+        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        const result = await res.json();
+        if (!result.success) alert(result.message || '업로드 실패');
+      } catch (e) {
+        alert('업로드 중 오류가 발생했습니다.');
+      }
+    }
+
+    // ----- 플레이리스트 UI -----
+    function updatePlaylist() {
+      const songList = document.getElementById('songList');
+      if (playlist.length === 0) {
+        songList.innerHTML = '<div class="song-item"><div>업로드된 곡이 없습니다</div></div>';
+        return;
+      }
+      songList.innerHTML = playlist.map((s, i) => `
+        <div class="song-item ${i === currentSongIndex ? 'playing' : ''}" onclick="loadSong(${i})">
+          <div class="song-name">${s.name}</div>
+          <div class="song-meta">by ${s.uploader}</div>
+        </div>
+      `).join('');
+    }
+
+    // ----- 곡 로드 -----
+    function loadSong(index) {
+      currentSongIndex = index;
+      const song = playlist[index];
+      socket.emit('changeSong', { song });
+      loadSongFromServer(song);
+    }
+
+    function loadSongFromServer(song) {
+      document.getElementById('currentSongTitle').textContent = song.name;
+      document.getElementById('currentUploader').textContent = `by ${song.uploader}`;
+      audioPlayer.src = song.url;
+      currentSongIndex = playlist.findIndex(s => s.id === song.id);
+      updatePlaylist();
+    }
+
+    // ----- 재생/일시정지 -----
+    function togglePlay() {
+      if (isPlaying) {
+        audioPlayer.pause();
+        isPlaying = false;
+        playBtn.textContent = '▶️';
+      } else {
+        audioPlayer.play().catch(()=>{});
+        isPlaying = true;
+        playBtn.textContent = '⏸️';
+      }
+      socket.emit('togglePlay', { isPlaying, currentTime: audioPlayer.currentTime });
+    }
+
+    // ----- 이전/다음 곡 -----
+    function previousSong() {
+      if (playlist.length === 0) return;
+      const prevIndex = currentSongIndex === 0 ? playlist.length - 1 : currentSongIndex - 1;
+      loadSong(prevIndex);
+      if (isPlaying) {
+        audioPlayer.addEventListener('loadeddata', () => {
+          audioPlayer.play().catch(()=>{});
+          socket.emit('togglePlay', { isPlaying: true, currentTime: 0 });
+        }, { once: true });
+      }
+    }
+
+    // 실수 방지 토스트 + 더블클릭 로직
+    let nextSongConfirmTimeout, nextSongPending = false;
+    function nextSongWithConfirm() {
+      if (!nextSongPending) {
+        showToast('다음 곡으로 넘어가려면 한 번 더 클릭', 2000);
+        nextSongPending = true;
+        nextSongConfirmTimeout = setTimeout(() => { nextSongPending = false; }, 2000);
+      } else {
+        clearTimeout(nextSongConfirmTimeout);
+        nextSongPending = false;
+        nextSong();
+      }
+    }
+    function showToast(message, duration) {
+      const toast = document.createElement('div');
+      toast.textContent = message;
+      toast.style.position = 'fixed';
+      toast.style.bottom = '20px';
+      toast.style.left = '50%';
+      toast.style.transform = 'translateX(-50%)';
+      toast.style.background = 'rgba(0,0,0,0.75)';
+      toast.style.color = '#fff';
+      toast.style.padding = '10px 16px';
+      toast.style.borderRadius = '999px';
+      toast.style.zIndex = '9999';
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), duration);
+    }
+
+    function nextSong(auto = false) {
+      if (playlist.length === 0) return;
+      const nextIndex = (currentSongIndex + 1) % playlist.length;
+      loadSong(nextIndex);
+      if (isPlaying || auto) {
+        audioPlayer.addEventListener('loadeddata', () => {
+          audioPlayer.play().catch(()=>{});
+          isPlaying = true;
+          playBtn.textContent = '⏸️';
+          socket.emit('togglePlay', { isPlaying: true, currentTime: 0 });
+        }, { once: true });
+      }
+    }
+
+    // ----- 진행바/시간 -----
+    audioPlayer.addEventListener('timeupdate', () => {
+      const current = document.getElementById('currentTime');
+      const total = document.getElementById('totalTime');
+      const progress = document.getElementById('progress');
+      if (audioPlayer.duration) {
+        const percent = (audioPlayer.currentTime / audioPlayer.duration) * 100;
+        progress.style.width = percent + '%';
+        current.textContent = formatTime(audioPlayer.currentTime);
+        total.textContent = formatTime(audioPlayer.duration);
+      } else {
+        current.textContent = '0:00';
+        total.textContent = '0:00';
+        progress.style.width = '0%';
+      }
+    });
+
+    function seekTo(e) {
+      if (!audioPlayer.duration) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const percent = (e.clientX - rect.left) / rect.width;
+      audioPlayer.currentTime = percent * audioPlayer.duration;
+      socket.emit('seek', { currentTime: audioPlayer.currentTime });
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    // ----- 자동 다음곡 -----
+    audioPlayer.addEventListener('ended', () => {
+      nextSong(true);
+    });
+
+    // ----- 서버에 현재 위치 주기적으로 업데이트 (새 접속자 정확도 ↑) -----
+    setInterval(() => {
+      if (isPlaying && !audioPlayer.paused) {
+        socket.emit('updateTime', { currentTime: audioPlayer.currentTime });
+      }
+    }, 2000);
+
+    // 전역에서 쓰는 함수들을 window에 노출
+    window.login = login;
+    window.logout = logout;
+    window.loadSong = loadSong;
+    window.previousSong = previousSong;
+    window.nextSongWithConfirm = nextSongWithConfirm;
+    window.togglePlay = togglePlay;
+    window.seekTo = seekTo;
+  </script>
+</body>
+</html>
